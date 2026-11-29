@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only retest (375x667, localhost:3000, fake getUserMedia oscillator) of the 3 LOW fixes from iteration_134, plus a quick regression. ALL PASS. Fix 1: After Record evidence now → PIN → auto-record → screen-back, the home-tile-locker hint still said 'Keep records private' at ~0.8s and ~2s, then changed to '1 saved' at ~4s and stayed (checked at 6s and 8s). Fix 2: A dblclick on home-record-evidence opened exactly ONE locker screen (1 evidence-pin-gate, and one screen-back returned to /home). The mic was not called (gum=0) while the gate was up, including 2s later. After the PIN, recording auto-started. Two clicks 300ms apart also gave 1 gate. Fix 3: evidence-pin-cancel (79x49) is shown on the gate. Tapping it returned to /home. Opening the locker afterwards via home-tile-locker and unlocking showed 'Ready to record' / 'Start voice recording' with no new mic calls. Regression: the plain tile + PIN create/confirm did not auto-start (gum=0); record-now + PIN auto-started ('Stop and save recording', timer running); Stop & save gave 'Saved items (1)'. One leftover LOW item: home-tile-locker is not guarded, so a dblclick on the tile still stacks 2 PIN gates. No deprecated Expo packages found in the files reviewed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home Evidence Locker tile (double tap)", "issue": "A dblclick on home-tile-locker still runs router.push twice, so 2 evidence-pin-gate elements end up stacked. The double-tap guard (recordNowAt ref) was only added to recordNow. Reference: /app/frontend/app/(tabs)/home.tsx:236", "testID": "home-tile-locker", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Evidence Locker PIN gate", "issues": ["The empty PIN input shows a dark '••••' placeholder. It looks almost the same as a PIN that has been typed, so a user may think a PIN is already entered. Consider a lighter placeholderTextColor or text such as 'Enter PIN'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/playwright_quick_record_locker_count.py"],
+  "action_items": [
+    "LOW: Apply the same 1.5s double-tap guard to the home-tile-locker onPress (home.tsx:236), or use a shared navigation guard for both buttons.",
+    "LOW (optional): Make the PIN input placeholder lighter so an empty field does not look filled."
+  ],
+  "critical_code_review_comments": [
+    "Fix 1 uses a fixed 4s setTimeout re-read. It works here, but it is timing-based. A very long recording, or a slow IndexedDB/native write, could take longer than 4s, and the tile would then stay out of date until Home is focused again. An event from evidenceStore on save/delete would be more robust.",
+    "The PinGate Cancel button falls back to router.replace('/(tabs)/home') when there is no back stack. Good for cold deep links.",
+    "The recordNow guard sets the flag before the push, and the flag is cleared when the locker unmounts. Cancel → tile → unlock was verified not to auto-start.",
+    "evidence-locker.tsx is still about 1530 lines, well over the 700-line guideline."
+  ],
+  "updated_files": ["/app/tests/playwright_quick_record_locker_count.py (comment notes only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (3/3 fixes + 2/2 regression checks)"},
+  "seed_data_creation": "PIN 1234 and test recordings exist only in throwaway Playwright browser contexts (IndexedDB). Nothing was written to the server DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Each browser_automation run is a fresh context, so the first unlock is PIN create+confirm. Use L('evidence-pin-input').last when gates may be stacked. Dismiss LanguageOnboardModal with language-onboard-continue. Back from the locker is screen-back, and Cancel on the gate is evidence-pin-cancel.",
+  "rca_of_issue": "The leftover tile double-push happens because the guard ref exists only in recordNow. The tile calls router.push directly."
+}

@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only test (375x667, preview localhost:3000) of the Home Quick Record shortcut and the Evidence Locker tile item count. getUserMedia was replaced with a fake oscillator stream so recording could really run in headless Chromium, and calls to it were counted. ALL REQUESTED CHECKS PASS: (1) home-record-evidence 'Record evidence now' shows inside the Women's Shield panel (311x48). (2) Tapping it opens /women/evidence-locker with evidence-pin-gate first. No mic call was made while the gate was up, including after 2s+ of waiting and after a wrong PIN. (3) After setting the PIN (create+confirm) or entering an existing one, recording starts by itself (toggle 'Stop and save recording', timer 'Recording · 4s'). Stop & save works. (4) Opening the locker from home-tile-locker and unlocking does not start recording (0 mic calls, 'Ready to record'). (5) Tapping Record now, leaving the gate with back, then opening from the tile and unlocking does not start recording. (6) The tile hint shows 'Keep records private' at 0 items, then '1 saved' and '2 saved' after recordings are saved. (7) root-error-boundary never appeared. Two small issues found: the tile count can be out of date after leaving the locker mid-recording, and a double tap on Record now opens two locker screens. No deprecated Expo packages detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Home Evidence Locker tile count", "issue": "Count is out of date after leaving the locker mid-recording. Steps: Record evidence now → unlock → recording starts → tap back. The locker stops and saves the recording in the background (the locker then shows 'Saved items (1)'), but the home tile still said 'Keep records private' 7s later. It only updates on the next focus of Home. Cause: home.tsx's useFocusEffect reads loadVisibleRecordings() the moment Home gets focus, before the locker's async stop/save on blur/unmount has finished. Reproduced 2/2.", "testID": "home-tile-locker", "priority": "LOW"},
+      {"component": "Record evidence now (double tap)", "issue": "A double tap on home-record-evidence runs router.push twice. This stacks two evidence-locker screens (2 PIN gates in the DOM), so the user has to go back twice. The mic still did not start without the PIN (checked 2/2 times). Once, in an earlier run that did this double tap after leaving mid-recording, an unlocked locker that was recording was later seen without the script entering a PIN. The script's fill had timed out, so this was most likely a test-script artifact. It did not happen again in 2 targeted retries. Still, worth adding a navigation guard here.", "testID": "home-record-evidence", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Evidence Locker PIN gate", "issues": ["The PinGate has no ScreenHeader or back/cancel button. A user who taps 'Record evidence now' by mistake can only leave with the system back gesture or the browser back button. Consider adding a back/Cancel button on the gate (evidence-locker.tsx:165)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/playwright_quick_record_locker_count.py"],
+  "action_items": [
+    "LOW: Refresh the home locker count once the locker's background save finishes (for example, emit an event from evidenceStore on save/delete and subscribe in home.tsx). The tile is out of date after the user leaves the locker mid-recording.",
+    "LOW: Guard home-record-evidence (and home-tile-locker) against double push: add an in-flight/debounce ref, or check that the current route is not already the locker. A double tap currently stacks two locker screens.",
+    "LOW: Add a visible back/Cancel button to the PIN gate so a user can leave the gate after an accidental 'Record evidence now' tap."
+  ],
+  "critical_code_review_comments": [
+    "evidenceAutoRecord.ts is a module-level one-shot flag, and evidence-locker.tsx clears it on unmount (useEffect cleanup). This correctly stops a later visit from auto-starting after the gate was left. Verified in the UI.",
+    "The auto-start effect also needs navigation.canGoBack(), so a cold deep link can never auto-start the mic. Good.",
+    "'N saved' / 'Record evidence now' strings are hardcoded English, not routed through tr(). This matches the other Women's Shield tile strings, so it is only a localisation gap.",
+    "LanguageOnboardModal Continue button had no testID (it blocks home on a fresh session). Added testID='language-onboard-continue'.",
+    "evidence-locker.tsx is 1530 lines, well over the 700-line guideline."
+  ],
+  "updated_files": ["/app/frontend/src/components/LanguageOnboardModal.tsx (added testID='language-onboard-continue' only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (7/7); 2 low-priority edge issues"},
+  "seed_data_creation": "Evidence recordings and the PIN 1234 were created only in throwaway browser contexts (IndexedDB/AsyncStorage per Playwright run). Nothing was written to the server DB, and no account data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Fresh sessions show a LanguageOnboardModal over home. Dismiss it with [data-testid=language-onboard-continue]. Each browser_automation run is a new context, so IndexedDB and the PIN reset and the first unlock is create+confirm. Inject a fake getUserMedia (an AudioContext oscillator) to test real recording in headless mode. The locker back button is testID screen-back.",
+  "rca_of_issue": "Out-of-date tile count: Home's useFocusEffect runs as soon as Home gets focus. The locker's leave-mid-recording path saves asynchronously after that, and nothing tells Home to read the count again."
+}
