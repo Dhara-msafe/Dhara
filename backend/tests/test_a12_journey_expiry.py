@@ -120,22 +120,31 @@ class TestExtend:
 
 # ── the index ────────────────────────────────────────────────────────────────
 
-class TestIndex:
+class TestNoDeletion:
     @pytest.mark.asyncio
-    async def test_the_index_deletes_at_the_stored_moment(self):
+    async def test_old_ttl_index_is_dropped(self):
         db = MagicMock()
-        db.safety_journeys.create_index = AsyncMock()
-        await jr.ensure_journey_ttl_index(db)
-        kwargs = db.safety_journeys.create_index.await_args.kwargs
-        assert db.safety_journeys.create_index.await_args.args[0] == "purge_at"
-        assert kwargs["expireAfterSeconds"] == 0
-        assert kwargs["name"] == "safety_journeys_ttl"
+        db.safety_journeys.drop_index = AsyncMock()
+        await jr.remove_journey_ttl_index(db)
+        assert db.safety_journeys.drop_index.await_args.args[0] == "safety_journeys_ttl"
 
     @pytest.mark.asyncio
-    async def test_a_database_problem_never_stops_the_app_booting(self):
+    async def test_missing_index_never_stops_the_app_booting(self):
         db = MagicMock()
-        db.safety_journeys.create_index = AsyncMock(side_effect=RuntimeError("no primary"))
-        await jr.ensure_journey_ttl_index(db)   # must not raise
+        db.safety_journeys.drop_index = AsyncMock(side_effect=RuntimeError("index not found"))
+        await jr.remove_journey_ttl_index(db)   # must not raise
+
+    @pytest.mark.asyncio
+    async def test_expired_journeys_are_blanked_not_deleted(self):
+        db = MagicMock()
+        db.safety_journeys.update_many = AsyncMock(return_value=MagicMock(modified_count=3))
+        db.safety_journeys.delete_many = AsyncMock()
+        assert await jr.scrub_expired_journeys(db) == 3
+        filt, update = db.safety_journeys.update_many.await_args.args
+        assert filt["purged"] == {"$ne": True}
+        assert update["$set"]["destination"] == "" and update["$set"]["purged"] is True
+        assert "last_location" in update["$unset"]
+        db.safety_journeys.delete_many.assert_not_awaited()
 
 
 # ── older records ────────────────────────────────────────────────────────────
