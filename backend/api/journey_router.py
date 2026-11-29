@@ -16,6 +16,7 @@ DPDP-compliance:
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import secrets
 import string
@@ -967,30 +968,46 @@ async def _record_journey_stat(rec: dict, outcome: str) -> None:
         logger.warning("[journey] stat not recorded (%s): %s", outcome, e)
 
 
-async def ensure_journey_ttl_index(database) -> None:
-    """A12: let Mongo delete journey records once `purge_at` has passed.
-
-    A journey holds her destination and her last known coordinates. Nothing
-    deleted them: an expired journey was refused with 410 but stayed in the
-    database for ever. With `expireAfterSeconds=0` Mongo removes each record
-    at the moment stored in `purge_at` (a real BSON date — the TTL monitor
-    ignores the ISO strings this module stores for its own use).
-
-    Same shape as ensure_error_event_ttl_index in server.py: called once at
-    startup, takes the database explicitly so a test can pass a fake, and
-    never stops the app from booting.
-
-    Records written before this change have no `purge_at`, so Mongo would
-    keep them for ever. backfill_journey_purge_at below gives them one,
-    without deleting anything that already exists for at least
-    BACKFILL_MIN_DAYS.
-    """
+async def remove_journey_ttl_index(database) -> None:
+    """Journeys are no longer deleted by Mongo. Drop the old TTL index if an
+    earlier version created it (dropping an index never touches records)."""
     try:
-        await database.safety_journeys.create_index(
-            "purge_at", expireAfterSeconds=0, name="safety_journeys_ttl",
+        await database.safety_journeys.drop_index("safety_journeys_ttl")
+        logger.warning("[startup] removed safety_journeys TTL index; journeys are now blanked, not deleted")
+    except Exception:
+        pass  # index was never created here
+
+
+# Personal details cleared once a journey's `purge_at` has passed. The record
+# itself (status, times, incident flag) stays.
+_SCRUB_SET = {
+    "destination": "", "destination_lat": None, "destination_lng": None,
+    "user_display": "", "recipient_link_ids": [], "location_log": [],
+    "client_ref": None, "purged": True,
+}
+
+
+async def scrub_expired_journeys(database) -> int:
+    """A12: blank out personal details of journeys past their `purge_at`."""
+    try:
+        now = datetime.now(timezone.utc)
+        res = await database.safety_journeys.update_many(
+            {"purge_at": {"$lte": now}, "purged": {"$ne": True}},
+            {"$set": {**_SCRUB_SET, "purged_at": now.isoformat()}, "$unset": {"last_location": ""}},
         )
+        if res.modified_count:
+            logger.info("[journey] blanked %d expired journey record(s)", res.modified_count)
+        return res.modified_count
     except Exception as e:
-        logger.warning(f"[startup] safety_journeys TTL index warning: {e}")
+        logger.warning(f"[journey] expired-journey scrub warning: {e}")
+        return 0
+
+
+async def run_journey_scrub_loop() -> None:
+    """Hourly background scrub; never stops the app."""
+    while True:
+        await scrub_expired_journeys(db)
+        await asyncio.sleep(3600)
 
 
 async def backfill_journey_purge_at(database) -> int:
