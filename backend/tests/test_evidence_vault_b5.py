@@ -38,8 +38,9 @@ def api_client():
 
 @pytest.fixture(autouse=True, scope="module")
 def ensure_flag_on():
-    """Turn evidence_locker_enabled ON for the whole module, restore OFF after."""
+    """Turn evidence_locker_enabled ON for the whole module, restore the previous value after."""
     session = requests.Session()
+    previous = session.get(f"{BASE_URL}/api/women/flags").json().get("evidence_locker_enabled", True)
     r = session.post(
         f"{BASE_URL}/api/women/admin/flags",
         json={"evidence_locker_enabled": True},
@@ -50,7 +51,7 @@ def ensure_flag_on():
     yield
     session.post(
         f"{BASE_URL}/api/women/admin/flags",
-        json={"evidence_locker_enabled": False},
+        json={"evidence_locker_enabled": previous},
         headers={"X-Admin-Key": ADMIN_KEY},
     )
 
