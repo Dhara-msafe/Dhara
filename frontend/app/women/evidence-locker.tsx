@@ -977,7 +977,7 @@ export default function EvidenceLocker() {
         if (!granted) { setStatus(req.canAskAgain === false ? 'Camera access is blocked. Open Settings to allow it, then try again.' : 'Camera permission is needed to take a photo or video.'); return; }
       }
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: kind === 'photo' ? ImagePicker.MediaTypeOptions.Images : ImagePicker.MediaTypeOptions.Videos,
+        mediaTypes: kind === 'photo' ? ['images'] : ['videos'],
         videoMaxDuration: 120,
         quality: 0.8,
       });
@@ -1011,10 +1011,10 @@ export default function EvidenceLocker() {
   }, [busy, scope]);
   // Home "Take photo proof": open the camera once, right after the PIN.
   useEffect(() => {
-    if (!autoPhoto) return;
+    if (!autoPhoto || busy) return; // wait until the locker is idle, then run once
     setAutoPhoto(false);
     void capture('photo');
-  }, [autoPhoto, capture]);
+  }, [autoPhoto, busy, capture]);
 
   const shareItem = useCallback(async (item: RecordingItem) => {
     try {

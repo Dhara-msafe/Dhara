@@ -68,3 +68,10 @@ except Exception as e:
 #  F2: L("home-record-evidence").first.dblclick() -> exactly 1 evidence-pin-gate, gum=0 until PIN; one screen-back returns to /home.
 #  F3: L("evidence-pin-cancel") (79x49) -> /home; then home-tile-locker + unlock -> 'Ready to record', gum unchanged.
 #  Info: home-tile-locker dblclick still stacks 2 gates (tile not guarded).
+# Iteration 136 additions (all PASS, viewport 390x844, page.on("filechooser") counter):
+#  P1: home-photo-evidence -> gate (gum=0, filechooser=0) -> unlock -> filechooser fired exactly once, gum=0, toggle 'Start voice recording'.
+#  P2: filechooser handler f.set_files([]) (cancel) -> 'Ready to record', no status; screen-back; home-tile-locker + unlock -> filechooser count unchanged, gum=0.
+#  P3: f.set_files('/tmp/test_photo.png') -> 'Photo saved on this device...' + 'Saved items (1)'; Home tile '1 saved'.
+#  P4: evidence-pin-cancel after photo/record shortcut -> /home; tile+unlock -> nothing auto-starts.
+#  P5: dblclick on home-photo-evidence / home-record-evidence -> exactly 1 gate.
+#  P6: home-open-shield (first visit pushes /women/panic-lesson -> screen-back) -> ws-discreet-switch click -> ws_discreet_<id>=1 -> Home tile 'Keep records private'; click again -> '1 saved'.
