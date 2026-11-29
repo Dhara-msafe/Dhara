@@ -688,6 +688,7 @@ export default function EvidenceLocker() {
     finally { working.current = false; setBusy(false); }
   }, [recorder, stopPlayer, scope, commitCurrentSegment, claimForLocker, releaseLockerClaim, stopTriggerRecording]);
   const started = useRef(false);
+  const [autoPhoto, setAutoPhoto] = useState(false);
   const navigation = useNavigation();
   // B1 (Phase 0.5): only auto-start when (a) the locker is already unlocked
   // and (b) the intent was set by in-app navigation (consumeEvidenceAutoRecord).
@@ -698,9 +699,11 @@ export default function EvidenceLocker() {
   useEffect(() => {
     if (!unlocked) return;              // never before PIN cleared
     if (!navigation.canGoBack()) return; // reject cold deep-links (no back stack)
-    if (!started.current && consumeEvidenceAutoRecord()) {
-      started.current = true;
-      void start();
+    if (!started.current) {
+      const action = consumeEvidenceAutoRecord();
+      if (action) started.current = true;
+      if (action === 'record') void start();
+      if (action === 'photo') setAutoPhoto(true);
     }
   }, [unlocked, navigation, start]);
   // A "record now" request that was never used (PIN gate left without
@@ -1006,6 +1009,12 @@ export default function EvidenceLocker() {
       }
     } finally { setBusy(false); systemOverlayRef.current = false; }
   }, [busy, scope]);
+  // Home "Take photo proof": open the camera once, right after the PIN.
+  useEffect(() => {
+    if (!autoPhoto) return;
+    setAutoPhoto(false);
+    void capture('photo');
+  }, [autoPhoto, capture]);
 
   const shareItem = useCallback(async (item: RecordingItem) => {
     try {
