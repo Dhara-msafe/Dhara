@@ -1,9 +1,11 @@
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { loadVisibleRecordings } from '@/src/women/evidenceStore';
+import { setEvidenceAutoRecord } from '@/src/women/evidenceAutoRecord';
 import { Ionicons } from '@expo/vector-icons';
 import { AppHeader, Panel, Body, Tile, TileGrid, Button } from '@/src/ui/kit';
 import { useSizeClass } from '@/src/ui/useSizeClass';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { theme } from '@/src/theme';
 import { UI_REVISION_V1 } from '@/src/designRevision';
 import { focusRingStyle } from '@/src/a11yFocus';
@@ -38,6 +40,27 @@ export default function Home() {
     if (TRUSTED_CIRCLE_RECIPIENT && token) unreadCount(token).then(setAlertCount);
   }, [token]);
   useEffect(() => { refreshAlertCount(); }, [refreshAlertCount]);
+
+  // Same scope the Evidence Locker uses, re-read whenever Home is shown again.
+  const lockerScope = user?.id || 'device';
+  const [lockerCount, setLockerCount] = useState<number | null>(null);
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    const read = () => loadVisibleRecordings(lockerScope).then((rows) => { if (alive) setLockerCount(rows.length); }).catch(() => {});
+    read();
+    // Leaving the locker mid-recording saves in the background; read again once that has finished.
+    const later = setTimeout(read, 4000);
+    return () => { alive = false; clearTimeout(later); };
+  }, [lockerScope]));
+  const lockerHint = lockerCount ? `${lockerCount} saved` : 'Keep records private';
+  const recordNowAt = useRef(0);
+  const openLocker = (autoRecord: boolean) => {
+    const now = Date.now();
+    if (now - recordNowAt.current < 1500) return; // ignore a double tap
+    recordNowAt.current = now;
+    if (autoRecord) setEvidenceAutoRecord();
+    router.push('/women/evidence-locker');
+  };
 
   // Real case data — same source as the old Complaints screen
   // (GET /api/fir/sessions/:user_id) — replaces the hardcoded "File #2" sample.
@@ -210,8 +233,11 @@ export default function Home() {
               <Tile icon="navigate-outline" label="Head Out" hint="Plan a safe check-in" testID="home-tile-headout" onPress={() => router.push(HEAD_OUT_ENABLED ? '/women/head-out' : '/women-shield')} />
               <Tile icon="people-outline" label="Trusted Circle" hint="Choose your people" testID="home-tile-circle" onPress={() => router.push('/women/trusted-circle')} />
               <Tile icon="warning-outline" label="Emergency" hint="112 and other options" alert testID="home-tile-emergency" onPress={() => router.push('/emergency')} />
-              <Tile icon="lock-closed-outline" label="Evidence Locker" hint="Keep records private" testID="home-tile-locker" onPress={() => router.push('/women/evidence-locker')} />
+              <Tile icon="lock-closed-outline" label="Evidence Locker" hint={lockerHint} testID="home-tile-locker" onPress={() => openLocker(false)} />
             </TileGrid>
+            <View style={{ height: 10 }} />
+            {/* Opens the locker; recording starts only after the PIN is entered. */}
+            <Button label="Record evidence now" icon="mic-outline" full testID="home-record-evidence" accessibilityLabel="Record evidence now. Your locker PIN is asked first." onPress={() => openLocker(true)} />
             <View style={{ height: 10 }} />
             <Button label="Open Women’s Shield" variant="outline" full testID="home-open-shield" onPress={() => router.push('/women-shield')} />
           </Panel>

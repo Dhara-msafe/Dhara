@@ -267,6 +267,7 @@ export function LanguageOnboardModal() {
 
           {/* Continue button */}
           <Pressable
+            testID="language-onboard-continue"
             accessibilityRole="button"
             accessibilityLabel={`Continue with ${selected.name}`}
             style={[styles.continueBtn, saving && styles.continueBtnDisabled]}

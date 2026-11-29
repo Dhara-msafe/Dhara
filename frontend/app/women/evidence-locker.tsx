@@ -68,6 +68,7 @@ function formatLockoutRemaining(ms: number): string {
 
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
   const insets = useSafeAreaInsets();
+  const gateRouter = useRouter();
   const [mode, setMode] = useState<'checking' | 'create' | 'confirm' | 'enter'>('checking');
   const [pin, setPinInput] = useState('');
   const [firstPin, setFirstPin] = useState('');
@@ -204,6 +205,15 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         accessibilityState={{ disabled: locked }}
       >
         <Text style={styles.buttonText}>{mode === 'enter' ? 'Unlock' : 'Continue'}</Text>
+      </Pressable>
+      <Pressable
+        testID="evidence-pin-cancel"
+        style={(s) => [styles.secondary, { marginTop: 12, minHeight: 48, justifyContent: 'center' }, focusRingStyle(s)]}
+        onPress={() => (gateRouter.canGoBack() ? gateRouter.back() : gateRouter.replace('/(tabs)/home'))}
+        accessibilityRole="button"
+        accessibilityLabel="Cancel and go back"
+      >
+        <Text style={[styles.label, { textAlign: 'center' }]}>Cancel</Text>
       </Pressable>
     </View>
   );
@@ -693,6 +703,9 @@ export default function EvidenceLocker() {
       void start();
     }
   }, [unlocked, navigation, start]);
+  // A "record now" request that was never used (PIN gate left without
+  // unlocking) must not start the mic on a later, unrelated visit.
+  useEffect(() => () => { consumeEvidenceAutoRecord(); }, []);
   const save = async () => {
     // FIX (c): never silently no-op — show feedback when already saving
     if (working.current) { setStatus('Saving… please wait.'); return; }
