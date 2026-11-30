@@ -138,6 +138,16 @@
         {
           "motionPermission": "Detect a shake gesture to activate the discreet safety cover"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.work.** { *; }"
+          }
+        }
       ]
     ],
     "experiments": {
