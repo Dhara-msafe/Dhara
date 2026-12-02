@@ -40,6 +40,8 @@
 "EXPO_PUBLIC_UI_V22_TYPE": "true",
         "EXPO_PUBLIC_UI_INPUT_INSET": "true",
         "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
         "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
         "EXPO_PUBLIC_HEADOUT_DEMO": "false"
       },
@@ -82,6 +84,8 @@
 "EXPO_PUBLIC_UI_V22_TYPE": "true",
         "EXPO_PUBLIC_UI_INPUT_INSET": "true",
         "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
         "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
         "EXPO_PUBLIC_HEADOUT_DEMO": "false"
       },
@@ -120,6 +124,8 @@
 "EXPO_PUBLIC_UI_V22_TYPE": "true",
         "EXPO_PUBLIC_UI_INPUT_INSET": "true",
         "EXPO_PUBLIC_UI_V22_HOME_SIMPLE": "true",
+
+        "EXPO_PUBLIC_COMING_SOON_V1": "true",
         "EXPO_PUBLIC_ENABLE_ISSUE_REPORTER": "true",
         "EXPO_PUBLIC_HEADOUT_DEMO": "false"
       },
