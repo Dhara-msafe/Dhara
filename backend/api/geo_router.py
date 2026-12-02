@@ -127,12 +127,15 @@ GOOGLE_DIRECTIONS_SERVER_KEY = os.getenv("GOOGLE_DIRECTIONS_SERVER_KEY", "").str
 # for new usage. Same flag, same key env var; the key must have "Routes API"
 # enabled in the Google Cloud console (an owner/console task, not code).
 ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
-# WALK, not DRIVE — Head Out journeys are framed as personal/pedestrian
-# check-ins (destinations like "Hostel"), not vehicle trips.
-_ROUTES_TRAVEL_MODE = "WALK"
-# Used only by the approximate fallback below — an assumed walking pace,
-# never shown as anything but an estimate.
-_ASSUMED_WALK_MPS = 1.4   # ~5 km/h
+# DRIVE, not WALK — testers mostly head out by car, auto or bus, and a walking
+# estimate made a 2-hour drive read as "857 min" (owner decision, 2 Dec 2026).
+# TRAFFIC_AWARE gives a realistic arrival time on Indian roads; note it bills
+# as the Routes "Pro" tier rather than "Essentials".
+_ROUTES_TRAVEL_MODE = "DRIVE"
+_ROUTES_ROUTING_PREFERENCE = "TRAFFIC_AWARE"
+# Used only by the approximate fallback below — an assumed average road speed
+# over the straight-line distance, never shown as anything but an estimate.
+_ASSUMED_ROAD_MPS = 8.3   # ~30 km/h, a typical Indian city/highway mix
 
 AUTOCOMPLETE_FIELD_MASK = (
     "suggestions.placePrediction.placeId,"
@@ -608,13 +611,13 @@ def _decode_polyline(encoded: str) -> List[List[float]]:
 
 def _approximate_route(origin_lat: float, origin_lng: float, dest_lat: float, dest_lng: float) -> DirectionsResult:
     """Fallback when Directions is off/unkeyed/erroring: a straight line and a
-    duration estimate from an assumed walking pace. Never mixed up with a real
+    duration estimate from an assumed average road speed. Never mixed up with a real
     route — callers must label this as approximate (provider == "approximate")."""
     dist = _haversine_meters(origin_lat, origin_lng, dest_lat, dest_lng)
     return DirectionsResult(
         polyline=[[origin_lat, origin_lng], [dest_lat, dest_lng]],
         distance_meters=round(dist),
-        duration_seconds=round(dist / _ASSUMED_WALK_MPS),
+        duration_seconds=max(60, round(dist / _ASSUMED_ROAD_MPS)),
         provider="approximate",
     )
 
@@ -628,7 +631,7 @@ async def _google_route(origin_lat: float, origin_lng: float, dest_lat: float, d
         "origin":      {"location": {"latLng": {"latitude": origin_lat, "longitude": origin_lng}}},
         "destination": {"location": {"latLng": {"latitude": dest_lat,  "longitude": dest_lng}}},
         "travelMode": _ROUTES_TRAVEL_MODE,
-        # Walking has no traffic; omitting routingPreference is required for WALK.
+        "routingPreference": _ROUTES_ROUTING_PREFERENCE,
     }
     headers = {
         "Content-Type": "application/json",

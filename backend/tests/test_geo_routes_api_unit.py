@@ -96,7 +96,8 @@ def test_google_route_parses_routes_api_answer(monkeypatch):
     url, body, headers = _FakeAsyncClient.last_request
     assert url == geo_router.ROUTES_URL
     assert "routes.googleapis.com" in url                      # new API, not the legacy one
-    assert body["travelMode"] == "WALK"
+    assert body["travelMode"] == "DRIVE"
+    assert body["routingPreference"] == "TRAFFIC_AWARE"
     assert body["origin"]["location"]["latLng"]["latitude"] == 12.9
     # Key travels in a header (never the URL), and the mandatory field mask is set.
     assert headers["X-Goog-Api-Key"] == "test-key"
@@ -122,3 +123,16 @@ def test_approximate_fallback_shape_unchanged():
     assert r.polyline == [[12.9, 77.6], [12.95, 77.65]]
     assert r.distance_meters > 0
     assert r.duration_seconds > 0
+
+
+def test_approximate_fallback_uses_road_speed_not_walking_pace():
+    # Guntur -> Bapatla is ~45 km in a straight line. At walking pace that was
+    # ~9 hours; at the assumed road speed it is about 1.5 hours.
+    r = geo_router._approximate_route(16.3067, 80.4365, 15.9046, 80.4677)
+    assert 40_000 < r.distance_meters < 50_000
+    assert 60 * 60 < r.duration_seconds < 2 * 60 * 60
+
+
+def test_approximate_fallback_never_under_a_minute():
+    r = geo_router._approximate_route(12.9, 77.6, 12.9001, 77.6001)
+    assert r.duration_seconds >= 60
