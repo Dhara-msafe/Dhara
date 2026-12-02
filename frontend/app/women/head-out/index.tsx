@@ -43,6 +43,7 @@ import { openExternal } from '@/src/outbound';
 // already compliant on this screen. No journey/GPS/alert logic changes.
 import { focusRingStyle } from '@/src/a11yFocus';
 import { FONT_SCALE_CAP } from '@/src/ui/sizeClass';
+import { formatTravelTime, formatTravelTimeSpoken } from '@/src/women/formatTravelTime';
 const c = theme.colors;
 const GUARDIAN_SHARE_ENABLED   = process.env.EXPO_PUBLIC_GUARDIAN_SHARE === 'true';
 // GO1B: Live GPS tracking — default OFF; guardian status page shows last known area
@@ -1684,7 +1685,7 @@ export default function HeadOut() {
                     <Ionicons name="time-outline" size={20} color={c.navy} />
                     <View>
                       <Text maxFontSizeMultiplier={FONT_SCALE_CAP.body} style={styles.etaLbl}>Arriving in</Text>
-                      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.etaVal}>{routeInfo.provider === 'approximate' ? '~' : ''}{Math.max(1, Math.round(routeInfo.durationSeconds / 60))} min</Text>
+                      <Text maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} style={styles.etaVal} accessibilityLabel={`${routeInfo.provider === 'approximate' ? 'About ' : ''}${formatTravelTimeSpoken(routeInfo.durationSeconds)}`}>{routeInfo.provider === 'approximate' ? '~' : ''}{formatTravelTime(routeInfo.durationSeconds)}</Text>
                     </View>
                   </View>
                   <View style={styles.etaDivider} />
