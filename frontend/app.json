@@ -12,7 +12,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.msafesolutions.legalaid",
+      "bundleIdentifier": "in.askdhara.app",
       "config": {
         "googleMapsApiKey": "AIzaSyB8vnwKPf3OJgU2UqyivkRDPHhe9TmV0lI"
       },

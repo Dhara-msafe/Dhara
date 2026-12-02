@@ -3,7 +3,7 @@
     "details": [
       {
         "appIDs": [
-          "REPLACE_WITH_APPLE_TEAM_ID.com.msafesolutions.legalaid"
+          "REPLACE_WITH_APPLE_TEAM_ID.in.askdhara.app"
         ],
         "components": [
           {
@@ -16,7 +16,7 @@
   },
   "webcredentials": {
     "apps": [
-      "REPLACE_WITH_APPLE_TEAM_ID.com.msafesolutions.legalaid"
+      "REPLACE_WITH_APPLE_TEAM_ID.in.askdhara.app"
     ]
   }
 }
