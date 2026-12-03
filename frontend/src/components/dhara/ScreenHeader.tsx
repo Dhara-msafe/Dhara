@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../theme';
 import { UI_V22_S2 } from '../../uiV22Flags';
-import { SosPill112, useLightStatusBar } from '../../ui/kit';
+import { SosPill112, useLightStatusBar, DharaMark } from '../../ui/kit';
 import { useAutoHeaderShown } from '../../ui/AutoHeader';
 import { PageTitleRow } from '../../ui/PageTitleRow';
 import { FONT_SCALE_CAP } from '../../ui/sizeClass';
@@ -28,6 +28,7 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
       <Pressable onPress={() => router.back()} style={styles.back} testID="screen-back" accessibilityRole="button" accessibilityLabel="Go back">
         <Ionicons name="chevron-back" size={24} color="#fff" />
       </Pressable>
+      <DharaMark size={28} />
       <View style={{ flex: 1 }}>
         {/* 27 Nov (re-audit): never cut a title or a safety subtitle short.
             Both may use two lines; a one-line title limit cut "20-second
