@@ -56,10 +56,9 @@ test('bad input never starts or breaks an episode', () => {
 });
 
 test('wiring: private by construction — prompt buttons use only existing paths, no new sends', () => {
-  // babel-jest transforms import.meta → ({env:process.env}), so .url/.dirname
-  // are undefined at runtime.  __dirname is available in the CJS output.
-  /* eslint-disable-next-line no-undef */
-  const idx = readFileSync(join(__dirname, '..', '..', '..', 'app/women/head-out/index.tsx'), 'utf8');
+  // cwd-relative like the other suites in this folder: the node --test runs
+  // execute from frontend/, and __dirname doesn't exist under ESM strip-types.
+  const idx = readFileSync(join('app', 'women', 'head-out', 'index.tsx'), 'utf8');
   assert.match(idx, /testID="headout-dwell-prompt"/);
   // Gated off while arrived/deviated prompts own the screen.
   assert.match(idx, /dwellPromptMinutes != null && journeyPhase === 'normal'/);

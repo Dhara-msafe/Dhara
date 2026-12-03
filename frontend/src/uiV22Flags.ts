@@ -23,6 +23,24 @@
 export const UI_V22_P10 = process.env.EXPO_PUBLIC_UI_V22_P10 === 'true';
 
 /**
+ * HO-15, journey map v3: live-tracking map polish for the active Head Out
+ * journey (ActiveJourneyMap only). Presentation-only — same props, same
+ * single useJourneyGPS location source (showsUserLocation stays false), no
+ * wording changes, no server or permission changes. Off = the old map,
+ * untouched. On =
+ *  - gold "you" dot with a thick white casing and a soft gold halo
+ *    (distinct from Google's own blue dot on the light map)
+ *  - the dot animates smoothly between fixes instead of teleporting
+ *  - calm camera: fit once on start, then recentre only near the edge or
+ *    every ~30 s; user pans pause auto-follow for 15 s; never re-zoom per tick
+ *  - arrival ring: gold dashed with a gentle breathing pulse (no pulse when
+ *    the OS reduce-motion setting is on); turns green while inside the zone
+ *  - route split at the current fix: travelled grey, remaining navy
+ * Declared above P8 so it doesn't collide with flags appended at the end.
+ */
+export const UI_V22_JOURNEY = process.env.EXPO_PUBLIC_UI_V22_JOURNEY === 'true';
+
+/**
  * Phase 8: Women's Shield and journey naming.
  * - Women's Shield: safety tools before "Know your rights"
  * - the dead "Safe-journey check-in" switch row is removed (it only stored
