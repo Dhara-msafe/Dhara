@@ -15,12 +15,19 @@ import { unreadCount } from '@/src/trustedCircle/api';
 import { useFamilyJourneyEnabled } from '@/src/familyJourney/store';
 import { FJ_SEND_ENABLED } from '@/src/familyJourney/flags';
 import { UI_V22_P5_HOME, UI_V22_P8, UI_V22_HOME_SIMPLE } from '@/src/uiV22Flags';
+import { COMING_SOON_ENABLED, LIVE_SWITCHES, comingSoonFeatures, isComingSoon } from '@/src/comingSoon/catalog';
 
 /** Same gate as women-shield.tsx — when Head Out is off, fall back to the shield. */
 const HEAD_OUT_ENABLED = process.env.EXPO_PUBLIC_SAFETY_SESSION_V1 === 'true';
 
 const c = theme.colors;
 const TRUSTED_CIRCLE_RECIPIENT = process.env.EXPO_PUBLIC_TRUSTED_CIRCLE_RECIPIENT === 'true';
+
+/** COMING_SOON_V1: features that aren't live yet leave Help journeys and sit
+ * under "Coming soon", where a tap opens the "We're building this" screen. */
+const COMING_SOON = COMING_SOON_ENABLED ? comingSoonFeatures(LIVE_SWITCHES) : [];
+const CONSUMER_SOON = COMING_SOON_ENABLED && isComingSoon('consumer', LIVE_SWITCHES);
+const FAMILY_SOON = COMING_SOON_ENABLED && isComingSoon('family', LIVE_SWITCHES);
 
 export default function Home() {
   const size = useSizeClass();
@@ -76,7 +83,7 @@ export default function Home() {
     { key: 'j.police',   sub: 'पुलिस',        icon: 'ribbon-outline', route: '/fir-draft' },
     { key: 'j.visitor',  sub: 'पर्यटक',       icon: 'globe-outline', route: '/visitor' },
     { key: 'j.cyber',    sub: 'साइबर',        icon: 'desktop-outline', route: '/fraud-checklist' },
-    { key: 'j.consumer', sub: 'उपभोक्ता',     icon: 'cart-outline', route: '/all-help' },
+    ...(CONSUMER_SOON ? [] : [{ key: 'j.consumer', sub: 'उपभोक्ता',     icon: 'cart-outline', route: '/all-help' }]),
     { key: 'j.voter',    sub: 'मतदाता',       icon: 'checkbox-outline', route: '/(tabs)/voter-roll' },
     // v2.2 phase 5b: with the flag on, this tile is dropped — the "All help"
     // link above the grid is the one way in, not two side by side.
@@ -88,7 +95,7 @@ export default function Home() {
     ...(UI_V22_HOME_SIMPLE && HEAD_OUT_ENABLED
       ? [{ key: 'j.headout', sub: 'सुरक्षित यात्रा', icon: 'navigate-outline', route: '/women/head-out' }]
       : []),
-    ...(UI_V22_HOME_SIMPLE && familyJourneyEnabled
+    ...(UI_V22_HOME_SIMPLE && familyJourneyEnabled && !FAMILY_SOON
       ? [{ key: 'j.family', sub: 'परिवार', icon: 'people-circle-outline', route: '/family-journey' }]
       : []),
   ];
@@ -293,7 +300,7 @@ export default function Home() {
           </View>
 
           {/* ── Family Journey (Phase 1 preview) — hidden when switched off ── */}
-          {familyJourneyEnabled && (
+          {familyJourneyEnabled && !FAMILY_SOON && (
             <Pressable
               style={[styles.forYouCard, styles.forYouCardLight]}
               onPress={() => router.push('/family-journey')}
@@ -380,6 +387,35 @@ export default function Home() {
             })}
           </View>
         </View>
+
+        {/* ── Coming soon (COMING_SOON_V1) ─────────────────── */}
+        {COMING_SOON.length > 0 && (
+          <View style={styles.section} testID="home-coming-soon">
+            <View style={styles.rowBetween}>
+              <View>
+                <Text style={styles.h2}>Coming soon</Text>
+                <Text style={styles.h2sub}>We're still building these. Tap one to take a peek.</Text>
+              </View>
+            </View>
+            <View style={styles.grid}>
+              {COMING_SOON.map((f) => (
+                <Pressable
+                  key={f.key}
+                  style={(state) => [styles.tile, focusRingStyle(state)]}
+                  onPress={() => router.push({ pathname: '/coming-soon', params: { feature: f.key } } as any)}
+                  testID={`coming-soon-${f.key}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${f.name}, coming soon`}
+                >
+                  <View style={styles.soonBadge}><Text style={styles.soonTxt}>SOON</Text></View>
+                  <Ionicons name={f.icon as any} size={26} color={c.navy} />
+                  <Text style={styles.tileTitle} numberOfLines={2}>{f.name}</Text>
+                  <Text style={styles.tileSub} numberOfLines={1}>{f.hi}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
 
         {/* ── Rights-reminder banner ───────────────────────────── */}
         {/* DHARA-B024: removed placeholder legal text; replaced with a
@@ -518,6 +554,8 @@ const styles = StyleSheet.create({
   tileSub: { fontFamily: theme.fonts.body, fontSize: 12, color: c.muted },
   newBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.goldSoft, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   newTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 11, color: c.darkGold, letterSpacing: 0.5 },
+  soonBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.gold, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+  soonTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 11, color: c.navy, letterSpacing: 0.5 },
   forYouBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: c.navy, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   forYouBadgeTxt: { fontFamily: theme.fonts.bodyBold, fontSize: 8, color: '#fff', letterSpacing: 0.5 },
 
