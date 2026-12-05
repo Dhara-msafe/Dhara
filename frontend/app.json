@@ -12,7 +12,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.msafesolutions.legalaid",
+      "bundleIdentifier": "in.askdhara.app",
       "config": {
         "googleMapsApiKey": "AIzaSyB8vnwKPf3OJgU2UqyivkRDPHhe9TmV0lI"
       },
@@ -137,6 +137,16 @@
         "expo-sensors",
         {
           "motionPermission": "Detect a shake gesture to activate the discreet safety cover"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); *; }\n-keep class androidx.work.** { *; }"
+          }
         }
       ]
     ],

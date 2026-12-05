@@ -68,6 +68,7 @@ function formatLockoutRemaining(ms: number): string {
 
 function PinGate({ onUnlock }: { onUnlock: () => void }) {
   const insets = useSafeAreaInsets();
+  const gateRouter = useRouter();
   const [mode, setMode] = useState<'checking' | 'create' | 'confirm' | 'enter'>('checking');
   const [pin, setPinInput] = useState('');
   const [firstPin, setFirstPin] = useState('');
@@ -204,6 +205,15 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
         accessibilityState={{ disabled: locked }}
       >
         <Text style={styles.buttonText}>{mode === 'enter' ? 'Unlock' : 'Continue'}</Text>
+      </Pressable>
+      <Pressable
+        testID="evidence-pin-cancel"
+        style={(s) => [styles.secondary, { marginTop: 12, minHeight: 48, justifyContent: 'center' }, focusRingStyle(s)]}
+        onPress={() => (gateRouter.canGoBack() ? gateRouter.back() : gateRouter.replace('/(tabs)/home'))}
+        accessibilityRole="button"
+        accessibilityLabel="Cancel and go back"
+      >
+        <Text style={[styles.label, { textAlign: 'center' }]}>Cancel</Text>
       </Pressable>
     </View>
   );
@@ -678,6 +688,7 @@ export default function EvidenceLocker() {
     finally { working.current = false; setBusy(false); }
   }, [recorder, stopPlayer, scope, commitCurrentSegment, claimForLocker, releaseLockerClaim, stopTriggerRecording]);
   const started = useRef(false);
+  const [autoPhoto, setAutoPhoto] = useState(false);
   const navigation = useNavigation();
   // B1 (Phase 0.5): only auto-start when (a) the locker is already unlocked
   // and (b) the intent was set by in-app navigation (consumeEvidenceAutoRecord).
@@ -688,11 +699,16 @@ export default function EvidenceLocker() {
   useEffect(() => {
     if (!unlocked) return;              // never before PIN cleared
     if (!navigation.canGoBack()) return; // reject cold deep-links (no back stack)
-    if (!started.current && consumeEvidenceAutoRecord()) {
-      started.current = true;
-      void start();
+    if (!started.current) {
+      const action = consumeEvidenceAutoRecord();
+      if (action) started.current = true;
+      if (action === 'record') void start();
+      if (action === 'photo') setAutoPhoto(true);
     }
   }, [unlocked, navigation, start]);
+  // A "record now" request that was never used (PIN gate left without
+  // unlocking) must not start the mic on a later, unrelated visit.
+  useEffect(() => () => { consumeEvidenceAutoRecord(); }, []);
   const save = async () => {
     // FIX (c): never silently no-op — show feedback when already saving
     if (working.current) { setStatus('Saving… please wait.'); return; }
@@ -961,7 +977,7 @@ export default function EvidenceLocker() {
         if (!granted) { setStatus(req.canAskAgain === false ? 'Camera access is blocked. Open Settings to allow it, then try again.' : 'Camera permission is needed to take a photo or video.'); return; }
       }
       const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: kind === 'photo' ? ImagePicker.MediaTypeOptions.Images : ImagePicker.MediaTypeOptions.Videos,
+        mediaTypes: kind === 'photo' ? ['images'] : ['videos'],
         videoMaxDuration: 120,
         quality: 0.8,
       });
@@ -993,6 +1009,12 @@ export default function EvidenceLocker() {
       }
     } finally { setBusy(false); systemOverlayRef.current = false; }
   }, [busy, scope]);
+  // Home "Take photo proof": open the camera once, right after the PIN.
+  useEffect(() => {
+    if (!autoPhoto || busy) return; // wait until the locker is idle, then run once
+    setAutoPhoto(false);
+    void capture('photo');
+  }, [autoPhoto, busy, capture]);
 
   const shareItem = useCallback(async (item: RecordingItem) => {
     try {
