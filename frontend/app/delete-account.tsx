@@ -60,6 +60,94 @@ function errorText(res: Response, data: any, fallback: string): string {
   return fallback;
 }
 
+const PHONE_RE = /^\+?\d{10,15}$/;
+
+function DeletionInfoAndRequest() {
+  const [contact, setContact] = useState('');
+  const [reason, setReason] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+
+  const submit = async () => {
+    setError(null);
+    const value = contact.trim();
+    if (!EMAIL_RE.test(value) && !PHONE_RE.test(value.replace(/[\s\-()]/g, ''))) {
+      setError('Please enter the email address or phone number on your account.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const { res, data } = await postJson('/api/account/deletion-request', { contact: value, reason: reason.trim() });
+      if (!res.ok) {
+        setError(errorText(res, data, 'Could not send the request. Please try again.'));
+        return;
+      }
+      setSent(data?.message || 'Thanks. Your request has been received.');
+    } catch (e: any) {
+      setError(e?.message || NETWORK_MSG);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <View style={styles.card} testID="deletion-info">
+        <Text style={styles.heading}>How to delete your account</Text>
+        <Text style={styles.sub}>In the DHARA app: open Me, then Settings, then tap Delete account.</Text>
+        <Text style={styles.heading2}>What is deleted, and when</Text>
+        <Text style={styles.sub}>
+          Your account, profile, chat history, bookmarks, saved places, trusted contacts, journeys, scans,
+          evidence backups and usage data. Deleting in the app, or with the emailed code above, removes these
+          straight away. FIR drafts and complaint sessions are unlinked from you at once and removed 30 days later.
+          A request sent with the form below is handled by our team within 30 days.
+        </Text>
+      </View>
+
+      <View style={styles.card} testID="deletion-request-card">
+        <Text style={styles.heading}>Can’t open the app? Send a request</Text>
+        {sent ? (
+          <Text style={styles.sub} testID="deletion-request-done">{sent}</Text>
+        ) : (
+          <>
+            <Text style={styles.label}>Registered email or phone</Text>
+            <TextInput
+              testID="dr-contact-input"
+              style={styles.input}
+              value={contact}
+              onChangeText={setContact}
+              placeholder="you@example.com or +91…"
+              placeholderTextColor={theme.colors.onSurfaceTertiary}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Text style={styles.label}>Reason (optional)</Text>
+            <TextInput
+              testID="dr-reason-input"
+              style={[styles.input, { minHeight: 72, textAlignVertical: 'top' }]}
+              value={reason}
+              onChangeText={(t) => setReason(t.slice(0, 500))}
+              multiline
+              maxLength={500}
+            />
+            {error && <Text style={styles.error} testID="dr-error">{error}</Text>}
+            <Pressable
+              testID="dr-submit-button"
+              style={[styles.btn, loading && { opacity: 0.6 }]}
+              disabled={loading}
+              onPress={submit}
+              accessibilityRole="button"
+            >
+              {loading ? <ActivityIndicator color={theme.colors.onBrandPrimary} /> : <Text style={styles.btnText}>Send deletion request</Text>}
+            </Pressable>
+          </>
+        )}
+      </View>
+    </>
+  );
+}
+
 export default function DeleteAccount() {
   const router = useRouter();
   const [step, setStep] = useState<'request' | 'verify' | 'done'>('request');
@@ -287,6 +375,10 @@ export default function DeleteAccount() {
           )}
         </View>
 
+        {/* Play account-deletion policy (5 Dec): how deletion works + a request
+            form for people who cannot open the app. */}
+        <DeletionInfoAndRequest />
+
         <Text style={styles.footer}>सत्य • अहिंसा • अधिकार</Text>
         <Text style={styles.copyright}>
           © {new Date().getFullYear()} Callistus Moses · An Msafe product
@@ -320,6 +412,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   sub: { color: theme.colors.onSurfaceSecondary, marginTop: 6, lineHeight: 18 },
+  heading2: { fontFamily: 'InterBold', fontSize: 15, color: theme.colors.onSurface, marginTop: theme.spacing.lg },
   label: {
     color: theme.colors.onSurfaceSecondary,
     marginTop: theme.spacing.lg,
