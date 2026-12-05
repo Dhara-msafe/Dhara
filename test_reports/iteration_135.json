@@ -1,0 +1,37 @@
+{
+  "summary": "Retest of the Play Store blocker fixes after iteration_134. All requested items PASS. (1) CRITICAL fixed: a fresh signed-out browser with empty localStorage opened localhost:3000/delete-account and stayed on /delete-account for 8 seconds, with no redirect to /consent or /login. delete-account-screen, deletion-info, deletion-request-card, da-email-input and dr-contact-input all rendered. Submitting dr-contact-input showed the deletion-request-done text. (2) Signed in: Settings > deletion-page-button opens /delete-account and the page stays there. (3) Backend 6/6 pytest pass: the deletion-request IP limit now uses the X-Forwarded-For client IP. The 6th request from the same XFF got 429. A different XFF was not blocked. The usage_daily counter is keyed on the XFF IP, and a UI request was counted under the real visitor IP 136.108.30.124 instead of the pod IP. Known and unknown contacts get an identical response, matched_user_id stays internal, and an invalid contact gets 400. (4) Chat: the error line 'Something went wrong. Please try again.' (the real LLM is still 404 in preview) shows no Report button. A normal AI reply, produced with a TEST-ONLY Playwright mock of the /api/chat/stream SSE, shows report-<id> at 60x44. (5) The report-done-close button is 343x48, full width, and closes the sheet. (6) Regression: a report sent from the UI with the default settings stored no question field. The My files action menu has no 'Save to device'. No deprecated Expo packages were seen in the touched files.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/account/deletion-request", "issue": "The ingress keeps the left-most X-Forwarded-For value that the client sends (a probe with XFF 203.0.113.250 was stored as ip=203.0.113.250). Anyone can get around the per-network limit by changing the header. The per-contact 3/day limit still applies, and services/login_guard.client_ip documents this as accepted. Noting it only."},
+      {"endpoint": "POST /api/chat/stream (older problem, out of scope)", "issue": "Still fails with not_found_error for model claude-sonnet-4-5-20250929 (backend.err.log). Real AI replies cannot be produced in preview."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Chat error bubble", "issues": ["Report is now hidden only when the text exactly matches 'Something went wrong. Please try again.' (app/(tabs)/index.tsx:2285). The other error text 'Network error. Please check your connection and try again.' (index.tsx:902) would still show Report. The error bubble also still shows bookmark, 1x speed, speak and 'View Legal Details', which make no sense on an error. Low priority. Suggest an isError flag on the message instead of matching the string."]},
+      {"screen": "/delete-account (signed in)", "issues": ["A signed-in user sees 'Changed your mind? Back to sign in' (go-to-login), which reads oddly when already signed in. Low priority."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_play_blockers_iter135.py", "/app/test_reports/pytest/pytest_iter135.xml"],
+  "action_items": [
+    "LOW: mark chat error messages with an isError flag. Use it to hide Report, bookmark, speak and View Legal Details for every error text, including 'Network error...'.",
+    "LOW: on /delete-account, hide or relabel 'Back to sign in' when the user is signed in.",
+    "OLDER PROBLEM (out of scope): the chat LLM model claude-sonnet-4-5-20250929 returns 404 in preview."
+  ],
+  "critical_code_review_comments": [
+    "_layout.tsx:121: the delete-account exemption is correct and works whether or not the user is signed in.",
+    "play_reports_router.py:138: when no XFF header is sent, ip=None and the IP limit is skipped, so only the contact limit applies. That is fine behind the ingress, which always sets XFF.",
+    "The usage_daily counters for chat_report and deletion_request_* still have no TTL index (carried over from iter134)."
+  ],
+  "updated_files": ["/app/backend/tests/test_play_blockers_iter135.py (new test file only; no app code changed)"],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% of the requested flows (the normal-reply Report check used a mocked SSE stream because the LLM is down)"},
+  "seed_data_creation": "None kept. Deleted by id: 1 UI chat_answer_report, 2 deletion requests (the xffprobe and UI signed-out ones), the preview chat session 4e410c85 and its 2 messages created by a real chat attempt. Also removed their usage_daily counters: the contact counters, ip 136.108.30.124 hour 05, and chat_report for voicetest2026 hour 05. The pytest file cleans up its own contacts, IPs and report ids. Note: the pytest teardown deletes account_deletion_requests with contact=voicetest2026@example.com, and none existed before this run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && set +a && EXPO_PUBLIC_BACKEND_URL=<public> pytest tests/test_play_blockers_iter135.py --noconftest. Use Playwright page.route('**/api/chat/stream') with SSE frames (session/delta/final/done) to get a normal AI bubble while the LLM is 404. Chat route: login -> home-type-button -> chat-input + Enter.",
+  "rca_of_issue": "The iter134 CRITICAL (ConsentGuard redirect) is fixed by the delete-account exemption at _layout.tsx:121. The iter134 HIGH (IP limit keyed on the pod IP) is fixed by using client_ip(XFF)."
+}

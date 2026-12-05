@@ -1,0 +1,47 @@
+{
+  "summary": "Play Store blockers (5 Dec) tested against the public preview URL. Backend 10/10 pytest pass (report auth 401, unticked=no question stored, ticked=question stored, 422 validation, admin key 401/400 filter, 11th report=429, deletion-request same reply for known and unknown accounts, 400 for invalid contact, matched_user_id kept internal, assetlinks.json served as application/json with in.askdhara.app + placeholder). Frontend: chat Report (60x44, flag + label), report sheet (4 reasons, note capped at 500 with counter, Include-my-question unticked by default, Send disabled until a reason is picked, done text, state reset when reopened, backdrop/X close) all work, and the UI-sent docs were checked through the admin API. Settings Legal > deletion-page-button opens /delete-account. My files menu has no 'Save to device'; Archive/Trash/Restore work. CRITICAL: a signed-out visitor who opens /delete-account in a fresh browser is redirected to /consent by ConsentGuard, so the public page does not actually work without the app. It works only when consent is already in local storage. Also found: the deletion-request IP limit keys on the ingress pod IP, and the main chat LLM model returns 404 (an older problem, not caused by this change). No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/account/deletion-request", "issue": "The IP limit uses request.client.host, which behind the k8s ingress is the ingress pod IP (seen as 10.9.129.151 in usage_daily), not the visitor's IP. All public visitors share one bucket of 5 per hour, so 5 requests from anyone block the form for everyone. Use the X-Forwarded-For helper already in services/login_guard.py (client_ip logic). Reference: backend/api/play_reports_router.py:137", "priority": "HIGH"},
+      {"endpoint": "POST /api/chat (Ask DHARA streaming) - older problem", "issue": "The LLM proxy returns not_found_error / 'No deployments available' for model claude-sonnet-4-5-20250929 (5000+ occurrences in backend.err.log). Chat replies degrade to 'Something went wrong. Please try again.' or a canned fallback. Model is set in server.py:110/796/1372, config/settings.py:25, api/fir_router.py:201. Not caused by this change, but it blocks real AI answers.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/chat/report", "issue": "No de-duplication: the same message_id can be reported repeatedly by the same user (only the 10/hour cap applies). Acceptable, just noting it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ConsentGuard (app/_layout.tsx:121-139)", "issue": "Opening /delete-account signed out in a fresh browser (no gk_consent_version in storage) briefly renders, then router.replace('/consent'). Fails Play's 'web deletion page without login' requirement. migrateAnonConsentToUser also removes the anonymous consent on sign-in, so even returning web users are redirected after sign-out. Fix: exempt segments[0]==='delete-account' (at least when !user), as is already done for login/forgot-password/guardian/pay-upi.", "testID": "deletion-info", "priority": "CRITICAL"},
+      {"component": "My files Delete permanently (web only)", "issue": "Uses Alert.alert, which does nothing on react-native-web. Tapping 'Delete permanently' on web closes the menu, shows no confirmation and does nothing (no dialog fired, item stays). Works on native. Older problem. Reference: app/(tabs)/myfiles.tsx:114", "testID": "n/a (aria-label 'Delete permanently')", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ReportAnswerSheet done state", "issues": ["The 'Close' button (report-done-close) shrinks to its text width (about 40px) because doneBox uses alignItems:center and sendBtn has no paddingHorizontal. Below the 44px touch width and looks cramped. Add paddingHorizontal 24 or alignSelf:'stretch'."]},
+      {"screen": "Chat", "issues": ["The Report action also shows on error bubbles ('Something went wrong. Please try again.'), which are not AI-generated content. Consider hiding it for error messages."]},
+      {"screen": "ReportAnswerSheet accessibility", "issues": ["On web, aria-checked is not exposed on the reason radios or the Include-question checkbox (Playwright read None). The visual state is correct. Check this on native with TalkBack."]},
+      {"screen": "My files", "issues": ["The action menu rows and the '...' More options button have no testIDs (only aria-labels). Filter chips have no testIDs either."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_play_blockers_preview_iter134.py", "/app/test_reports/pytest/pytest_iter134.xml"],
+  "action_items": [
+    "CRITICAL: exempt 'delete-account' from the ConsentGuard redirect in app/_layout.tsx so the public deletion page opens for signed-out visitors without stored consent. Then re-test in a fresh browser at /delete-account.",
+    "HIGH: in play_reports_router.account_deletion_request use the real client IP (X-Forwarded-For first hop, same as services/login_guard.py) instead of request.client.host.",
+    "HIGH (older problem): the chat LLM model claude-sonnet-4-5-20250929 returns 404 / no deployments from the proxy. Switch to a currently available model.",
+    "LOW: give the ReportAnswerSheet done-state Close button a full-width or padded style (at least 44px wide).",
+    "LOW: hide Report on chat error bubbles. Make myfiles 'Delete permanently' work on web (window.confirm fallback)."
+  ],
+  "critical_code_review_comments": [
+    "play_reports_router: _bump increments usage_daily before the insert. A failed insert still counts toward the limit. Minor.",
+    "play_reports_router: usage_daily docs for chat_report / deletion_request_* have no TTL index. They keep growing (one doc per user per hour). Consider expiring them.",
+    "ReportAnswerSheet: question is taken from the previous message only if its role is 'user'. Fine. The client also strips the question when unticked, and the backend checks include_question as well. Good layered consent.",
+    "app/(tabs)/index.tsx is 2952 lines. It is well over the 700-line guideline."
+  ],
+  "updated_files": ["/app/backend/tests/test_play_blockers_preview_iter134.py (new test file only; no app code changed)"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "about 85%: every requested flow works except the signed-out /delete-account access (redirected to /consent)"},
+  "seed_data_creation": "None kept. Removed what this run created: 2 UI chat_answer_reports, 12 pytest reports (by id), deletion requests created after 05:30 for voicetest2026@example.com and the test_* unknown emails, and the chat_report, deletion_request_contact and deletion_request_ip usage_daily counters from today. My files states are browser-local and were not persisted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use EXPO_PUBLIC_BACKEND_URL (EXPO_BACKEND_URL is not in frontend/.env). tests/conftest.py refuses non-QA DB names, so run the preview file with --noconftest: EXPO_PUBLIC_BACKEND_URL=<public> ADMIN_KEY=<from .env> MONGO_URL=mongodb://localhost:27017 DB_NAME=gandhikar_db pytest tests/test_play_blockers_preview_iter134.py --noconftest. Login flow: login -> language-onboard-continue -> home-type-button opens chat (route '/'). To view /delete-account signed out without the consent redirect, set localStorage gk_consent_version='2026-10-01' (workaround only). Report sheet slides in, so wait about 1.5s before clicking report-send.",
+  "rca_of_issue": "Signed-out /delete-account redirect: ConsentGuard in app/_layout.tsx runs for every segment except a whitelist (language, how-it-helps, consent, ui-kit, emergency, guardian, pay-upi, admin-upi-review, admin-issues, and login/forgot-password when signed out). 'delete-account' is missing, so with no stored consent the guard calls router.replace('/consent'). Reproduce: open https://<preview>/delete-account in a fresh incognito browser; within about 2s the URL becomes /consent. Fix: add segments[0]==='delete-account' to the early-return list."
+}
