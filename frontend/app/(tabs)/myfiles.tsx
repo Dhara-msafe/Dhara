@@ -35,7 +35,7 @@ const FILTERS: Filter[] = ['All', 'Active', 'Paused', 'Archived', 'Trash'];
 
 const ACTIVE_ACTIONS = [
   { id: 'archive',  icon: 'archive-outline',       label: 'Archive',              color: c.navy },
-  { id: 'save',     icon: 'download-outline',       label: 'Save to device',       color: c.navy },
+  // 'Save to device' hidden until export works (it only showed "Coming soon").
   { id: 'trash',    icon: 'trash-outline',          label: 'Move to trash',        color: '#E07B39' },
   { id: 'delete',   icon: 'close-circle-outline',   label: 'Delete permanently',   color: '#C73236' },
 ] as const;
@@ -110,10 +110,6 @@ export default function MyFiles() {
     if (action === 'archive')  { setItemState(itemId, 'archived'); return; }
     if (action === 'restore')  { setItemState(itemId, 'active');   return; }
     if (action === 'trash')    { setItemState(itemId, 'trashed');  return; }
-    if (action === 'save')     {
-      Alert.alert('Coming soon', 'Export to device will be available in an upcoming update.');
-      return;
-    }
     if (action === 'delete') {
       Alert.alert(
         'Delete permanently?',

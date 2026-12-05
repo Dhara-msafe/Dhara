@@ -300,6 +300,7 @@ from api.women_router    import router as women_router
 from api.evidence_vault_router import router as evidence_vault_router, cleanup_stale_upload_sessions
 from api.scan_router     import router as scan_router
 from api.issues_router   import router as issues_router, ensure_indexes as _ensure_issue_indexes
+from api.play_reports_router import router as play_reports_router  # Play: report AI answer + deletion request
 from api.safety_router   import router as safety_router   # GO1A — saved places
 from api.geocode_router  import router as geocode_router   # GO1A — address search proxy
 from api.geo_router      import router as geo_router        # Google Places (New) autocomplete pilot
@@ -328,6 +329,7 @@ api.include_router(journey_router)  # S3 Phase 2 — guardian status
 api.include_router(evidence_vault_router)
 api.include_router(scan_router)
 api.include_router(issues_router)   # In-app issue reporter (testers + users)
+api.include_router(play_reports_router)
 api.include_router(profile_router)
 api.include_router(trusted_circle_router)
 api.include_router(age_verification_router)

@@ -69,6 +69,7 @@ import { UI_REVISION_V1 } from '@/src/designRevision';
 import { UI_V22_ONE_SOS } from '@/src/uiV22Flags';
 import { SosPill } from '@/src/components/dhara/SosPill';
 import { focusRingStyle } from '@/src/a11yFocus';
+import { ReportAnswerSheet } from '@/src/components/ReportAnswerSheet';
 
 const CANCEL_THRESHOLD = -80; // px the user must drag left to cancel
 const LOCK_THRESHOLD = -55; // px the user must drag up to lock hands-free recording
@@ -112,6 +113,7 @@ export default function ChatScreen() {
   const lastEntry = useRef<string | undefined>(undefined);
 
   const [messages, setMessages] = useState<Msg[]>([]);
+  const [reportTarget, setReportTarget] = useState<{ messageId: string; answer: string; question?: string } | null>(null);
   // Per-message toggle for the "View Legal Details" summary-first disclosure.
   const [expandedDetails, setExpandedDetails] = useState<Record<string, boolean>>({});
   const [input, setInput] = useState('');
@@ -2279,6 +2281,23 @@ export default function ChatScreen() {
                           />
                         )}
                       </Pressable>
+                      {/* Play AI-content policy: report this answer (not on our own error line) */}
+                      {m.content !== 'Something went wrong. Please try again.' && m.content !== 'Network error. Please check your connection and try again.' && (
+                      <Pressable
+                        testID={`report-${m.id}`}
+                        onPress={() => {
+                          const idx = messages.findIndex((x) => x.id === m.id);
+                          const prev = idx > 0 ? messages[idx - 1] : undefined;
+                          setReportTarget({ messageId: m.id, answer: m.content, question: prev?.role === 'user' ? prev.content : undefined });
+                        }}
+                        style={(s) => [{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, minWidth: 44, justifyContent: 'center' }, focusRingStyle(s)]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Report this answer"
+                      >
+                        <Ionicons name="flag-outline" size={18} color={theme.colors.brand} />
+                        <Text style={{ color: theme.colors.brand, fontSize: 12, fontFamily: 'InterSemiBold' }}>Report</Text>
+                      </Pressable>
+                      )}
                     </View>
                   )}
                 </View>
@@ -2929,6 +2948,7 @@ export default function ChatScreen() {
           </View>
         </View>
       </Modal>
+      <ReportAnswerSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </SafeAreaView>
   );
 }

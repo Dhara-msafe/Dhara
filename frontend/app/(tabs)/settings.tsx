@@ -615,6 +615,16 @@ export default function Settings() {
           <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
         </Pressable>
 
+        {/* Play account-deletion policy: the public deletion page (also on the web at /delete-account) */}
+        <Pressable testID="deletion-page-button" style={styles.row} onPress={() => router.push('/delete-account' as any)}>
+          <Ionicons name="trash-outline" size={22} color={theme.colors.brand} />
+          <View style={{ flex: 1, marginLeft: theme.spacing.md }}>
+            <Text style={styles.rowTitle}>Account deletion page</Text>
+            <Text style={styles.rowValue}>How deletion works, or send a deletion request</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={theme.colors.onSurfaceTertiary} />
+        </Pressable>
+
         <Text style={styles.section}>About</Text>
         <View style={styles.aboutCard}>
           <Text style={styles.aboutText}>
