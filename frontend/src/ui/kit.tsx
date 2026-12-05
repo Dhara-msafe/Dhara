@@ -19,6 +19,7 @@
  */
 import React from 'react';
 import {
+  Image,
   View, Text, Pressable, ScrollView, StyleSheet, ActivityIndicator,
   type StyleProp, type ViewStyle, type TextStyle,
 } from 'react-native';
@@ -80,6 +81,23 @@ export function SosPill112({ onPress, testID = 'header-sos' }: { onPress?: () =>
   );
 }
 
+/** The Dhara logo (mic in a speech bubble, held by a hand), drawn in cream
+ *  for the navy header. Sits before the DHARA wordmark on every screen that
+ *  has the header (2 Dec, Callistus). Decorative: the wordmark beside it
+ *  already says "DHARA" to screen readers. */
+export function DharaMark({ size = 34, testID = 'header-logo' }: { size?: number; testID?: string }) {
+  return (
+    <Image
+      testID={testID}
+      source={require('../../assets/images/dhara_mark.png')}
+      style={{ width: size, height: size }}
+      resizeMode="contain"
+      accessible={false}
+      importantForAccessibility="no"
+    />
+  );
+}
+
 export function AppHeader({
   showBack = true, onBack, tagline = 'Your legal rights. Always with you.', showSos = true, right, testID = 'app-header',
   title, backTestID = 'header-back',
@@ -114,6 +132,7 @@ export function AppHeader({
             <Ionicons name="chevron-back" size={22} color="#fff" />
           </Pressable>
         )}
+        <DharaMark size={title ? 28 : 34} />
         {title ? (
           <View style={s.brandWrap}>
             <Text style={s.brandEyebrow} maxFontSizeMultiplier={FONT_SCALE_CAP.chrome} numberOfLines={1}>DHARA</Text>

@@ -41,6 +41,9 @@ const TEST_BUILDS_ON = [
   // With the dock on, the bug-report button is shown only when this is
   // explicitly "true" (src/components/IssueReporterButton.tsx).
   'EXPO_PUBLIC_ENABLE_ISSUE_REPORTER',
+  // Unfinished features show under "Coming soon" on Home instead of opening
+  // half-built screens (src/comingSoon/catalog.ts).
+  'EXPO_PUBLIC_COMING_SOON_V1',
 ];
 
 const LOCATION_ON = [
