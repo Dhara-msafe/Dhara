@@ -61,19 +61,30 @@ def server_mod():
 
 
 @pytest.mark.asyncio
-async def test_old_ttl_index_is_dropped_and_never_raises(server_mod):
-    class _Coll:
-        dropped = []
-        async def drop_index(self, name):
-            self.dropped.append(name)
-    coll = _Coll()
-    await server_mod.remove_ttl_index(coll, "error_events_ttl")
-    assert coll.dropped == ["error_events_ttl"]
+async def test_ttl_index_is_created_on_the_right_field_with_the_named_constant(server_mod):
+    fdb = _FakeDB()
+    await server_mod.ensure_error_event_ttl_index(fdb)
+    assert len(fdb.error_events.create_index_calls) == 1
+    key, kwargs = fdb.error_events.create_index_calls[0]
+    assert key == "created_at"  # must match _record_error_event's own field name exactly
+    assert kwargs["name"] == "error_events_ttl"
+    assert kwargs["expireAfterSeconds"] == server_mod.ERROR_EVENTS_RETENTION_DAYS * 24 * 3600
 
-    class _Boom:
-        async def drop_index(self, name):
-            raise RuntimeError("index not found")
-    await server_mod.remove_ttl_index(_Boom(), "error_events_ttl")  # must not raise
+
+@pytest.mark.asyncio
+async def test_a_failed_index_creation_never_raises(server_mod):
+    """Matches the original design intent: an index-creation hiccup (e.g. a
+    conflicting index already exists with different options) must never
+    crash app startup."""
+    class _BoomCollection:
+        async def create_index(self, *a, **k):
+            raise RuntimeError("index conflict")
+
+    class _BoomDB:
+        error_events = _BoomCollection()
+
+    # Must not raise.
+    await server_mod.ensure_error_event_ttl_index(_BoomDB())
 
 
 @pytest.mark.asyncio

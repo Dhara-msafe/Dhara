@@ -202,14 +202,23 @@ ERROR_EVENTS_RETENTION_DAYS = 90
 ERROR_EVENT_TRACEBACK_MAX_CHARS = 4000
 
 
-async def remove_ttl_index(collection, name: str) -> None:
-    """Logs are no longer auto-deleted. Drop a TTL index an earlier version
-    created (dropping an index never removes records). Never raises."""
+async def ensure_error_event_ttl_index(database) -> None:
+    """Create (or confirm) the TTL index that bounds db.error_events'
+    lifetime to ERROR_EVENTS_RETENTION_DAYS (N-05 / B-43).
+
+    Called once at startup, fire-and-forget (the app must never fail to boot
+    over an index-creation hiccup — see the try/except below). Takes the
+    database explicitly (instead of closing over the module-level `db`) so
+    it can be called directly against a fake/mock collection in a unit test
+    without needing a live Mongo instance or the FastAPI startup event.
+    """
     try:
-        await collection.drop_index(name)
-        logger.warning(f"[startup] removed TTL index {name}; records are kept")
-    except Exception:
-        pass  # index was never created here
+        await database.error_events.create_index(
+            "created_at", expireAfterSeconds=ERROR_EVENTS_RETENTION_DAYS * 24 * 3600,
+            name="error_events_ttl",
+        )
+    except Exception as e:
+        logger.warning(f"[startup] error_events TTL index warning: {e}")
 
 
 def _record_error_event(request: Request, exc: Exception) -> None:
@@ -296,8 +305,7 @@ from api.geocode_router  import router as geocode_router   # GO1A — address se
 from api.geo_router      import router as geo_router        # Google Places (New) autocomplete pilot
 from api.journey_router  import (  # S3 Phase 2 — guardian status
     router as journey_router,
-    remove_journey_ttl_index as _remove_journey_ttl_index,
-    run_journey_scrub_loop as _run_journey_scrub_loop,
+    ensure_journey_ttl_index as _ensure_journey_ttl_index,
     backfill_journey_purge_at as _backfill_journey_purge_at,
 )
 from api.profile_router  import router as profile_router         # P1 — profile photo
@@ -1934,8 +1942,16 @@ async def _startup():
     except Exception as e:
         logger.warning(f"[startup] Google Places pilot status check warning: {e}")
 
-    # debug_logs are no longer auto-deleted; drop the old 7-day TTL index.
-    await remove_ttl_index(db.debug_logs, "debug_logs_ttl")
+    # debug_logs TTL index — 7-day automatic retention, no cron needed.
+    try:
+        await db.debug_logs.create_index(
+            [("ts", 1)],
+            name="debug_logs_ttl",
+            expireAfterSeconds=7 * 24 * 3600,
+        )
+        logger.info("[startup] debug_logs TTL index ensured (7-day retention)")
+    except Exception as e:
+        logger.warning(f"[startup] debug_logs TTL index warning: {e}")
 
     # Advocate Consultation Notetaker — idempotency + dedup indexes (QA batch N1).
     # All created with background-safe options; failures are logged, not fatal.
@@ -2054,15 +2070,15 @@ async def _startup():
     # events (they hold no personal data, and nobody needs a year-old
     # traceback) — N-05 (B-43).
     asyncio.create_task(_ensure_issue_indexes())
-    asyncio.create_task(remove_ttl_index(db.error_events, "error_events_ttl"))
+    asyncio.create_task(ensure_error_event_ttl_index(db))
 
-    # A12: journeys hold a destination and a last known position. Once a
-    # journey's `purge_at` has passed, an hourly task blanks those details
-    # and keeps the record (no deletion). The backfill gives older records
-    # a `purge_at`. Fire-and-forget: a database hiccup must never stop boot.
-    asyncio.create_task(_remove_journey_ttl_index(db))
+    # A12: journeys hold a destination and a last known position, and nothing
+    # deleted them — an expired journey was refused but kept for ever. Mongo
+    # now removes each record once its `purge_at` has passed; the backfill
+    # gives that date to records written before this change. Fire-and-forget,
+    # like the others: a database hiccup must never stop the app booting.
+    asyncio.create_task(_ensure_journey_ttl_index(db))
     asyncio.create_task(_backfill_journey_purge_at(db))
-    asyncio.create_task(_run_journey_scrub_loop())
 
     # Fire-and-forget background task, NOT awaited: the corpus migration
     # (see corpus_migration.py) starts automatically the instant this

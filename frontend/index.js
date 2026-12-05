@@ -13,9 +13,10 @@ if (Platform.OS !== 'web' && global.ErrorUtils?.setGlobalHandler) {
     shown = true;
     const name = (error && error.name) || 'Error';
     const message = String((error && error.message) || error).slice(0, 400);
-    const stack = String((error && error.stack) || '').split('\n').slice(0, 6).join('\n');
+    // Stack traces only in development builds; production users see name and message only.
+    const stack = typeof __DEV__ !== 'undefined' && __DEV__ ? String((error && error.stack) || '').split('\n').slice(0, 6).join('\n') : '';
     try {
-      Alert.alert('DHARA could not start', `${name}: ${message}\n\n${stack}\n\nPlease screenshot this and send it to support.`);
+      Alert.alert('DHARA could not start', `${name}: ${message}${stack ? "\n\n" + stack : ""}\n\nPlease screenshot this and send it to support.`);
     } catch {
       previous?.(error, isFatal);
     }
