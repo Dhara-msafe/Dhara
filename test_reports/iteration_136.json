@@ -1,0 +1,26 @@
+{
+  "summary": "Verified the fix that switched from the retired claude-sonnet-4-5-20250929 to claude-sonnet-4-6, on both the backend and the web preview (375x667). Backend pytest: 7/7 passed. /api/chat/stream returned full answers to 3 different questions (women/police station, cheque bounce, UPI cyber fraud) plus a follow-up in the same session. /api/chat/followup and /api/chat/followup_fir_stub (fir_router, sonnet-4-6) returned chips. /api/chat/report stores no question when include_question=false. A direct call to fir_engine.generate_draft (sonnet-4-6) returned a real LLM letter, not the fallback. UI: logged in, went from Home to Type and asked 5 questions in total (women/police, cheque bounce + follow-up, cyber fraud, landlord eviction). Every answer streamed in. No 'Something went wrong' appeared. Each answer had View Legal Details (expands to citations) and follow-up chips. The Report button (60x44) shows on real AI replies. The report sheet opened, let me pick a reason and add a note, and sent the report; the 'Thanks' confirmation showed. In the DB the report had no question field. I then deleted it by its id. The backend.err.log count of not_found_error is still 29: no new lines.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_model_retirement_sonnet46.py", "/app/test_reports/pytest/pytest_sonnet46.xml"],
+  "action_items": [
+    "Recommended (resilience): /api/chat/stream in api/chat_router.py builds the chat with services.ai_gateway.build_chat only, and does not use stream_with_fallback. So when the primary model was retired, every Ask question failed and the claude-haiku-4-5 fallback (CHAT_FALLBACK_MODEL) was never tried. Wire the stream path to stream_with_fallback so one retired model cannot take Ask DHARA down again.",
+    "Recommended: model names are hardcoded in several places (server.py:1372, api/fir_router.py:201, fir_engine.py:1520/1576/1802, engine/query_parser.py:193, dependencies.py:278, api/visitor_router.py:94 'claude-haiku-4-5-20251001', services/notetaker_ai.py:123 'claude-sonnet-5-5'). Point them at the settings constants (SERVER_CHAT_MODEL / FALLBACK) so a future retirement is a one-line change. visitor_router's dated haiku id is the next likely one to retire."
+  ],
+  "critical_code_review_comments": [
+    "chat_router does not use the fallback on the stream path (see action_items). This is the reason the outage was total.",
+    "frontend/.env: EXPO_PUBLIC_OUTBOUND_MODE='live' / PROFILE='production', but the comment right above them says this preview must stay simulate/internal_qa (NF-SAFETY-01). It is not part of this task, but it looks wrong for a preview."
+  ],
+  "updated_files": ["/app/backend/tests/test_model_retirement_sonnet46.py (new)"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Two chat_answer_reports were created: one by pytest and one by the UI. Both were deleted by id. The chat sessions from the test questions remain in the voicetest2026 history.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The backend tests/conftest.py refuses to run against gandhikar_db. To run this single regression file against preview, use: EXPO_PUBLIC_BACKEND_URL=<url> pytest tests/test_model_retirement_sonnet46.py --noconftest. Ask screen: Home -> [home-type-button]. Dismiss the language modal first with [language-onboard-continue]. The report sheet slides in, so wait about 1.5 s after it opens before clicking [report-reason-*].",
+  "rca_of_issue": "Anthropic retired claude-sonnet-4-5-20250929 (not_found_error). The stream path has no fallback, so every Ask question surfaced as 'Something went wrong'. Switching to claude-sonnet-4-6 fixed it."
+}
