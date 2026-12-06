@@ -198,7 +198,7 @@ Reply ONLY with a valid JSON array of strings, nothing else:
             api_key=EMERGENT_LLM_KEY,
             session_id=f"chat-followup-{id(body)}",
             system_message="Generate short follow-up questions as a JSON array only."
-        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        ).with_model("anthropic", "claude-sonnet-4-6")
 
         result = await chat.send_message(UserMessage(text=prompt))
         raw = (result or "[]").strip()

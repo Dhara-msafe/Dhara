@@ -107,7 +107,7 @@ ECOURTS_BASE  = os.getenv("ECOURTS_API_BASE", "https://webapi.ecourtsindia.com")
 # These values are authoritative; any model_provider/model_name sent by the
 # client is silently ignored (see Fix 2 in the P0 security sprint).
 SERVER_CHAT_PROVIDER = os.getenv("CHAT_PROVIDER", "anthropic")
-SERVER_CHAT_MODEL    = os.getenv("CHAT_MODEL",    "claude-sonnet-4-5-20250929")
+SERVER_CHAT_MODEL    = os.getenv("CHAT_MODEL",    "claude-sonnet-4-6")
 PRO_PRICE_INR = int(os.environ.get("PRO_PRICE_INR", "9900"))  # paise (₹99)
 PRO_PRICE_LABEL = os.environ.get("PRO_PRICE_LABEL", "₹99")
 PRO_PRICE_USD = int(os.environ.get("PRO_PRICE_USD", "500"))  # cents
@@ -793,7 +793,7 @@ async def razorpay_webhook(request: Request):
 # LANGUAGES imported from config.settings
 
 MODELS = [
-    {"provider": "anthropic", "name": "claude-sonnet-4-5-20250929", "label": "Dhara AI", "recommended": True},
+    {"provider": "anthropic", "name": "claude-sonnet-4-6", "label": "Dhara AI", "recommended": True},
     {"provider": "openai", "name": "gpt-5.2", "label": "GPT-5.2"},
     {"provider": "gemini", "name": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro"},
 ]
@@ -1369,7 +1369,7 @@ async def _generate_intake_summary(client_name: str, situation: str, outcome: st
                 "for the advocate (office to visit, document to file, notice to send, etc.).\n"
                 "Write in formal but accessible English. No markdown. No section numbers."
             ),
-        ).with_model("anthropic", "claude-sonnet-4-5-20250929")
+        ).with_model("anthropic", "claude-sonnet-4-6")
         prompt = (
             f"Client name: {client_name}\n\n"
             f"Situation (client's own words):\n{situation}\n\n"

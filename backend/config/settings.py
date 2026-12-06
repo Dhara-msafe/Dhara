@@ -22,7 +22,7 @@ EMERGENT_LLM_KEY  = os.environ["EMERGENT_LLM_KEY"]
 
 # Server-side model config — clients never choose these
 SERVER_CHAT_PROVIDER      = os.getenv("CHAT_PROVIDER",         "anthropic")
-SERVER_CHAT_MODEL         = os.getenv("CHAT_MODEL",            "claude-sonnet-4-5-20250929")
+SERVER_CHAT_MODEL         = os.getenv("CHAT_MODEL",            "claude-sonnet-4-6")
 SERVER_CHAT_FALLBACK_MODEL = os.getenv("CHAT_FALLBACK_MODEL",  "claude-haiku-4-5")
 
 # Secondary task-specific models (translation, document-scan vision). Kept
