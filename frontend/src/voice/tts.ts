@@ -89,6 +89,8 @@ export type ChunkedSpeakerOptions = {
    * ignored and the call is metered as normal.
    */
   freeReason?: 'fixed_screen' | 'replay';
+  /** Cloud voice name (e.g. 'nova' female, 'onyx' male). Omitted = server default. */
+  voice?: string;
   /**
    * Persist one synthesised clip and hand back a URI the player can open, plus a
    * cleanup callback. Injected rather than imported so this module stays independent
@@ -338,6 +340,7 @@ export class ChunkedSpeaker {
         language: this.opts.language,
         ...(this.opts.group ? { group: this.opts.group, chunk_index: index } : {}),
         ...(this.opts.freeReason ? { free_reason: this.opts.freeReason } : {}),
+        ...(this.opts.voice ? { voice: this.opts.voice } : {}),
       }),
     });
     if (!res.ok) throw new Error(`TTS failed (${res.status})`);

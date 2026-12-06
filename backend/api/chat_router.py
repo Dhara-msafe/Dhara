@@ -11,7 +11,7 @@ import json
 import uuid
 import asyncio
 from datetime import datetime, timezone
-from typing import List, Optional, AsyncGenerator
+from typing import List, Literal, Optional, AsyncGenerator
 
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Header, Request, Query
 from fastapi.responses import StreamingResponse
@@ -361,7 +361,7 @@ class RegisterPushBody(BaseModel):
 class TTSIn(BaseModel):
     text: str
     language: str = "en"
-    voice: str = "alloy"
+    voice: Literal["alloy", "nova", "onyx", "shimmer", "echo", "fable", "coral", "sage", "ash"] = "alloy"
     group: Optional[str] = None
     # B-94/B-79: this request's position within `group` (0 = first chunk of
     # this answer). Lets the server decide "charge only chunk 0"

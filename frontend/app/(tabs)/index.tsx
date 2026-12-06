@@ -1026,6 +1026,9 @@ export default function ChatScreen() {
         language: language?.code || 'en',
         group: msgId,
         rate: speechRate,
+        // Female / Male choice must also hold when the device has no matching
+        // voice (always on Android / iOS): use a female or male cloud voice.
+        voice: ttsVoiceMode === 'device-female' ? 'nova' : ttsVoiceMode === 'device-male' ? 'onyx' : undefined,
 
         // Persist one clip. Same base64 route as before: avoids pulling in a Blob
         // polyfill, and RN's global.btoa is inconsistent across versions.
