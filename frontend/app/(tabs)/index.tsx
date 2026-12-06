@@ -283,6 +283,8 @@ export default function ChatScreen() {
   // Mirror `speakingId` in a ref so async cleanup callbacks can see the
   // latest value without stale-closure issues.
   const speakingIdRef = useRef<string | null>(null);
+  // Bumped on every speak / stop so a slow device-voice check can't start audio late.
+  const speakGenRef = useRef(0);
   useEffect(() => {
     speakingIdRef.current = speakingId;
   }, [speakingId]);
@@ -919,6 +921,7 @@ export default function ChatScreen() {
    * Xiaomi, etc.) that ship non-Google TTS engines by default.
    */
   const stopCloudTTS = useCallback(() => {
+    speakGenRef.current += 1; // cancels a speak() still waiting on the device-voice check
     setBlockedVoiceId(null);
     // Kill the whole chunk queue first — otherwise the next clip starts playing
     // after the user has asked for silence (or opened the mic).
@@ -964,6 +967,7 @@ export default function ChatScreen() {
       // Any other playback -> stop it first
       stopCloudTTS();
       stopNativeTTS();
+      const gen = speakGenRef.current; // any later stop bumps this
 
       if (!text || !text.trim() || !token) return;
 
@@ -986,6 +990,8 @@ export default function ChatScreen() {
           }
         });
         if (usedNative) return;
+        // Stopped, or another message tapped, while the device voice was checked.
+        if (gen !== speakGenRef.current) return;
         // Voice not available on device (e.g. mr-IN missing) — clear the
         // speaking indicator and fall through to cloud TTS below.
         setSpeakingId(null);
