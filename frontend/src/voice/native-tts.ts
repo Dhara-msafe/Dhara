@@ -61,14 +61,17 @@ async function speakWeb(
     return false;
   }
 
-  // Resolve voice list — Chrome/Edge populate it asynchronously.
+  // Resolve voice list — Chrome/Edge populate it asynchronously. Some browsers
+  // never fire 'voiceschanged' (no voices installed): give up after 1s so the
+  // caller falls back to the cloud voice instead of hanging.
   const getVoicesAsync = (): Promise<SpeechSynthesisVoice[]> => {
     const v = window.speechSynthesis.getVoices();
     if (v.length > 0) return Promise.resolve(v);
     return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(window.speechSynthesis.getVoices()), 1000);
       window.speechSynthesis.addEventListener(
         'voiceschanged',
-        () => resolve(window.speechSynthesis.getVoices()),
+        () => { clearTimeout(timer); resolve(window.speechSynthesis.getVoices()); },
         { once: true },
       );
     });
@@ -76,14 +79,13 @@ async function speakWeb(
 
   const voices = await getVoicesAsync();
 
-  // 1st choice: exact locale match (e.g. mr-IN)
-  // 2nd choice: same language + any Indian region (e.g. hi-IN)
-  // 3rd choice: same base language (e.g. hi-*)
+  // Only an Indian-locale voice counts (e.g. mr-IN, then hi-IN style matches).
+  // Any other voice (e.g. en-US) has a fixed gender that pitch alone cannot
+  // change, so we let the caller use the female/male cloud voice instead.
   const langBase = bcp47.split('-')[0];
   const best =
     voices.find((v) => v.lang === bcp47) ??
-    voices.find((v) => v.lang.startsWith(langBase + '-IN')) ??
-    voices.find((v) => v.lang.startsWith(langBase));
+    voices.find((v) => v.lang.startsWith(langBase + '-IN'));
 
   // No matching voice installed → signal caller to use cloud TTS instead
   if (!best) return false;

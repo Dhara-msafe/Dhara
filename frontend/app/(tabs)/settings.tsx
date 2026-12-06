@@ -451,8 +451,8 @@ export default function Settings() {
           {(
             [
               { key: 'cloud',         label: 'Cloud TTS',      sub: 'High quality · uses credits', icon: 'cloud-outline' },
-              { key: 'device-female', label: 'Device · Female', sub: 'Free · Indian accent (en-IN)', icon: 'woman-outline' },
-              { key: 'device-male',   label: 'Device · Male',   sub: 'Free · Indian accent (en-IN)', icon: 'man-outline'   },
+              { key: 'device-female', label: 'Device · Female', sub: 'Device Indian voice, or female cloud voice', icon: 'woman-outline' },
+              { key: 'device-male',   label: 'Device · Male',   sub: 'Device Indian voice, or male cloud voice', icon: 'man-outline'   },
             ] as { key: TtsVoiceMode; label: string; sub: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[]
           ).map(({ key, label, sub, icon }) => (
             <Pressable
